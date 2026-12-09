@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PitchCall">
+<meta name="theme-color" content="#0b0f14">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>PitchCall</title>
+<style>
+  :root {
+    --bg: #0b0f14; --panel: #151b23; --line: #263040; --text: #f2f5f8; --dim: #8a97a8;
+    --accent: #ffd23f; --go: #2ecc71; --warn: #ff6b4a; --sel: #2f6fed;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  body { padding: env(safe-area-inset-top) 10px calc(env(safe-area-inset-bottom) + 70px); user-select: none; -webkit-user-select: none; }
+  button { font: inherit; color: var(--text); background: var(--panel); border: 2px solid var(--line);
+    border-radius: 12px; padding: 0; cursor: pointer; touch-action: manipulation; }
+  button:active { transform: scale(0.97); }
+  input, select { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+    border-radius: 8px; padding: 8px; width: 100%; user-select: text; -webkit-user-select: text; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); margin: 14px 2px 6px; }
+
+  .top { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+  .top .pitcher { flex: 1; }
+  .chip { font-size: 13px; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--dim); white-space: nowrap; }
+  .chip.on { color: var(--go); border-color: var(--go); }
+  #startBtn { width: 100%; height: 64px; margin-top: 10px; font-size: 20px; font-weight: 700;
+    background: var(--go); color: #062b14; border-color: var(--go); }
+  #startBtn.hidden { display: none; }
+
+  .last { margin-top: 10px; background: var(--panel); border: 2px solid var(--line); border-radius: 14px;
+    padding: 10px 12px; display: flex; align-items: center; gap: 10px; min-height: 70px; }
+  .last .txt { flex: 1; font-size: 26px; font-weight: 800; color: var(--accent); }
+  .last .sub { font-size: 13px; color: var(--dim); font-weight: 400; }
+  .last button { width: 92px; height: 52px; font-weight: 700; }
+
+  .grid { display: grid; gap: 8px; }
+  .pitches { grid-template-columns: repeat(3, 1fr); }
+  .pitches button { height: 64px; font-size: 22px; font-weight: 800; }
+  .pitches button.sel { background: var(--sel); border-color: #8fb3ff; }
+  .zone { grid-template-columns: repeat(3, 1fr); }
+  .zone button { height: 68px; font-size: 17px; font-weight: 700; }
+  .zone button:disabled { opacity: .35; }
+  .specials { grid-template-columns: repeat(3, 1fr); }
+  .specials button { height: 52px; font-size: 15px; font-weight: 700; border-color: #5a4a1a; }
+  .row2 { grid-template-columns: 1fr 1fr; margin-top: 8px; }
+  .row2 button { height: 50px; font-weight: 700; }
+
+  .tabs { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr);
+    background: #0f141b; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  .tabs button { border: 0; border-radius: 0; background: none; height: 58px; color: var(--dim); font-weight: 700; }
+  .tabs button.on { color: var(--accent); }
+  .page { display: none; } .page.on { display: block; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  td, th { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: left; }
+  th { color: var(--dim); font-weight: 600; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-top: 10px; }
+  .card label { display: block; font-size: 13px; color: var(--dim); margin: 10px 0 4px; }
+  .card .pair { display: grid; grid-template-columns: 80px 1fr 44px; gap: 6px; margin-bottom: 6px; }
+  .card .pair button { height: 40px; }
+  .btn { height: 48px; padding: 0 14px; font-weight: 700; margin-top: 8px; width: 100%; }
+  .btn.warn { border-color: var(--warn); color: var(--warn); }
+  .note { font-size: 13px; color: var(--dim); margin-top: 8px; }
+  .big { font-size: 56px; font-weight: 800; text-align: center; color: var(--accent); margin: 16px 0; }
+  .inline { display: flex; gap: 8px; align-items: center; } .inline input[type=checkbox] { width: 24px; height: 24px; }
+</style>
+</head>
+<body>
+
+<!-- ============ CALL ============ -->
+<section class="page on" id="page-call">
+  <div class="top">
+    <input class="pitcher" id="pitcherName" placeholder="Pitcher" autocomplete="off">
+    <span class="chip" id="countChip">0 P</span>
+    <span class="chip" id="audioChip">Audio off</span>
+  </div>
+  <button id="startBtn">Tap to start audio</button>
+
+  <div class="last">
+    <div class="txt" id="lastTxt">—<div class="sub" id="lastSub">no call yet</div></div>
+    <button id="repeatBtn">Repeat</button>
+  </div>
+
+  <h2>Pitch</h2>
+  <div class="grid pitches" id="pitchGrid"></div>
+
+  <h2>Location <span id="locHint" style="text-transform:none;letter-spacing:0">(pick a pitch first)</span></h2>
+  <div class="grid zone" id="zoneGrid"></div>
+  <div class="grid row2">
+    <button id="anyLocBtn">No location</button>
+    <button id="undoBtn">Undo last</button>
+  </div>
+
+  <h2>Plays</h2>
+  <div class="grid specials" id="specialGrid"></div>
+</section>
+
+<!-- ============ LOG ============ -->
+<section class="page" id="page-log">
+  <div class="card">
+    <div class="inline"><b style="flex:1" id="logSummary"></b></div>
+    <div class="grid row2">
+      <button id="exportBtn">Export CSV</button>
+      <button id="newPitcherBtn">New pitcher</button>
+    </div>
+    <button class="btn warn" id="clearLogBtn">Clear whole log</button>
+  </div>
+  <table><thead><tr><th>#</th><th>Time</th><th>Pitcher</th><th>Call</th></tr></thead><tbody id="logBody"></tbody></table>
+</section>
+
+<!-- ============ RANGE TEST ============ -->
+<section class="page" id="page-range">
+  <div class="card">
+    <b>Range test</b>
+    <p class="note" style="margin-top:6px">Put the phone where the coach will stand. The catcher puts on full gear with the earbud in and walks around home plate. The phone says "Test 1, Test 2..." every few seconds. The catcher calls out each number heard. Any number missed = a dead spot.</p>
+    <label>Seconds between tests</label>
+    <input id="rangeEvery" type="number" min="2" max="30" value="4">
+    <div class="big" id="rangeNum">—</div>
+    <button class="btn" id="rangeBtn">Start test</button>
+  </div>
+</section>
+
+<!-- ============ SETUP ============ -->
+<section class="page" id="page-setup">
+  <div class="card">
+    <b>Voice</b>
+    <label>Voice</label><select id="voiceSel"></select>
+    <label>Speed <span id="rateVal"></span></label><input id="rate" type="range" min="0.6" max="1.6" step="0.05">
+    <label>Say each call this many times</label>
+    <select id="repeatCount"><option value="1">1</option><option value="2">2</option></select>
+    <label>Word before every call (blank = none)</label><input id="prefix" placeholder="e.g. Ready">
+    <div class="inline" style="margin-top:12px"><input type="checkbox" id="keepAlive"><label style="margin:0">Keep earbuds awake (plays near-silent sound so the first word is not cut off)</label></div>
+    <button class="btn" id="testVoiceBtn">Test voice</button>
+  </div>
+
+  <div class="card">
+    <b>Pitches</b> <span class="note">button label, then what the voice says (use code words here if you want)</span>
+    <div id="pitchEdit" style="margin-top:8px"></div>
+    <button class="btn" id="addPitchBtn">+ Add pitch</button>
+  </div>
+
+  <div class="card">
+    <b>Locations</b> <span class="note">what the voice says for each box (catcher's view: In = inside to the batter)</span>
+    <div id="locEdit" style="margin-top:8px"></div>
+  </div>
+
+  <div class="card">
+    <b>Plays</b> <span class="note">one-tap calls</span>
+    <div id="specialEdit" style="margin-top:8px"></div>
+    <button class="btn" id="addSpecialBtn">+ Add play</button>
+  </div>
+
+  <div class="card">
+    <button class="btn warn" id="resetBtn">Reset all settings</button>
+    <p class="note">Settings and the log are saved on this phone only. Nothing is sent anywhere. <span id="offlineState"></span></p>
+  </div>
+</section>
+
+<nav class="tabs">
+  <button data-page="call" class="on">Call</button>
+  <button data-page="log">Log</button>
+  <button data-page="range">Range</button>
+  <button data-page="setup">Setup</button>
+</nav>
+
+<script>
+"use strict";
+// ---------- defaults & storage ----------
+const DEFAULTS = {
+  pitches: [
+    { label: "FB", say: "Fastball" }, { label: "CB", say: "Curve" }, { label: "SL", say: "Slider" },
+    { label: "CH", say: "Change" },   { label: "CT", say: "Cutter" }, { label: "2S", say: "Two seam" }
+  ],
+  // 3x3 zone, row by row, catcher's view
+  locations: ["Up in", "Up", "Up away", "In", "Middle", "Away", "Down in", "Down", "Down away"],
+  specials: [
+    { label: "Pick 1st", say: "Pick first" }, { label: "Pick 2nd", say: "Pick second" }, { label: "Pitchout", say: "Pitch out" },
+    { label: "Step off", say: "Step off" },   { label: "Waste", say: "Waste it" },       { label: "Slow down", say: "Slow down, take your time" }
+  ],
+  voiceURI: "", rate: 1.05, repeatCount: 1, prefix: "", keepAlive: true
+};
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("pc_" + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { localStorage.setItem("pc_" + k, JSON.stringify(v)); }
+};
+let S = Object.assign(structuredClone(DEFAULTS), store.get("settings", {}));
+let LOG = store.get("log", []);
+let pitcher = store.get("pitcher", "");
+const saveS = () => store.set("settings", S);
+const saveLog = () => store.set("log", LOG);
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// ---------- audio ----------
+let audioCtx = null, keepNode = null, wakeLock = null, audioOn = false;
+
+function setAudioSession() {
+  // Safari 17+: play even when the ring/silent switch is on silent
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
+}
+async function startAudio() {
+  setAudioSession();
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state !== "running") await audioCtx.resume();
+  // iOS needs a first utterance from a tap to unlock speech
+  const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u);
+  audioOn = true; applyKeepAlive(); requestWake(); renderStatus();
+}
+function applyKeepAlive() {
+  if (!audioCtx) return;
+  if (S.keepAlive && !keepNode) {
+    // very quiet noise (not pure silence) keeps the Bluetooth link from going to sleep
+    const len = audioCtx.sampleRate * 2, buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * 0.0008;
+    const src = audioCtx.createBufferSource(); src.buffer = buf; src.loop = true;
+    src.connect(audioCtx.destination); src.start(); keepNode = src;
+  } else if (!S.keepAlive && keepNode) { keepNode.stop(); keepNode = null; }
+}
+async function requestWake() {
+  try { if ("wakeLock" in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => { wakeLock = null; }); } } catch {}
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && audioOn) {
+    setAudioSession(); requestWake();
+    if (audioCtx && audioCtx.state !== "running") audioCtx.resume().catch(() => {});
+  }
+});
+
+function pickVoice() {
+  const vs = speechSynthesis.getVoices();
+  return vs.find(v => v.voiceURI === S.voiceURI) || vs.find(v => /en[-_]US/i.test(v.lang) && v.localService) || vs.find(v => /^en/i.test(v.lang)) || null;
+}
+function speak(text) {
+  if (!audioOn) { flash("Tap the green Start button first"); }
+  speechSynthesis.cancel(); // iOS can stall if utterances pile up
+  const full = (S.prefix ? S.prefix + ". " : "") + text;
+  const v = pickVoice();
+  for (let i = 0; i < Number(S.repeatCount); i++) {
+    const u = new SpeechSynthesisUtterance(full);
+    if (v) { u.voice = v; u.lang = v.lang; }
+    u.rate = Number(S.rate);
+    speechSynthesis.speak(u);
+  }
+}
+
+// ---------- calling ----------
+let selPitch = null, lastSaid = "";
+
+function sendCall(callLabel, sayText, special) {
+  lastSaid = sayText;
+  speak(sayText);
+  LOG.push({ n: LOG.length + 1, t: new Date().toISOString(), pitcher: pitcher || "", call: callLabel, said: sayText, special: !!special });
+  saveLog();
+  $("lastTxt").firstChild.nodeValue = callLabel;
+  $("lastSub").textContent = "said: \"" + sayText + "\"";
+  selPitch = null; renderCall(); renderStatus();
+}
+function choosePitch(i) { selPitch = (selPitch === i) ? null : i; renderCall(); }
+function chooseLoc(i) {
+  if (selPitch == null) return;
+  const p = S.pitches[selPitch];
+  sendCall(p.label + " · " + S.locations[i], p.say + ", " + S.locations[i]);
+}
+function chooseNoLoc() {
+  if (selPitch == null) return;
+  const p = S.pitches[selPitch];
+  sendCall(p.label, p.say);
+}
+function chooseSpecial(i) { const s = S.specials[i]; sendCall(s.label, s.say, true); }
+
+function pitchCount() { return LOG.filter(e => e.pitcher === (pitcher || "") && !e.special).length; }
+
+// ---------- render ----------
+function renderCall() {
+  $("pitchGrid").innerHTML = S.pitches.map((p, i) =>
+    `<button class="${selPitch === i ? "sel" : ""}" data-p="${i}">${esc(p.label)}</button>`).join("");
+  $("zoneGrid").innerHTML = S.locations.map((l, i) =>
+    `<button data-l="${i}" ${selPitch == null ? "disabled" : ""}>${esc(l)}</button>`).join("");
+  $("anyLocBtn").disabled = selPitch == null;
+  $("locHint").textContent = selPitch == null ? "(pick a pitch first)" : "→ " + S.pitches[selPitch].label;
+  $("specialGrid").innerHTML = S.specials.map((s, i) => `<button data-s="${i}">${esc(s.label)}</button>`).join("");
+}
+function renderStatus() {
+  $("startBtn").classList.toggle("hidden", audioOn);
+  $("audioChip").textContent = audioOn ? (wakeLock ? "Audio on · screen awake" : "Audio on") : "Audio off";
+  $("audioChip").classList.toggle("on", audioOn);
+  $("countChip").textContent = pitchCount() + " P";
+}
+function renderLog() {
+  const byP = {};
+  LOG.forEach(e => { byP[e.pitcher || "(no name)"] = (byP[e.pitcher || "(no name)"] || 0) + 1; });
+  $("logSummary").textContent = LOG.length + " calls · " + Object.entries(byP).map(([k, v]) => k + " " + v).join(", ");
+  $("logBody").innerHTML = LOG.slice().reverse().map(e =>
+    `<tr><td>${e.n}</td><td>${new Date(e.t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</td><td>${esc(e.pitcher)}</td><td>${esc(e.call)}</td></tr>`).join("");
+}
+function pairRows(list, kind) {
+  return list.map((x, i) => `<div class="pair">
+      <input data-kind="${kind}" data-i="${i}" data-f="label" value="${esc(x.label)}">
+      <input data-kind="${kind}" data-i="${i}" data-f="say" value="${esc(x.say)}">
+      <button data-del="${kind}" data-i="${i}">✕</button></div>`).join("");
+}
+function renderSetup() {
+  $("rate").value = S.rate; $("rateVal").textContent = Number(S.rate).toFixed(2) + "x";
+  $("repeatCount").value = String(S.repeatCount); $("prefix").value = S.prefix; $("keepAlive").checked = S.keepAlive;
+  $("pitchEdit").innerHTML = pairRows(S.pitches, "pitches");
+  $("specialEdit").innerHTML = pairRows(S.specials, "specials");
+  $("locEdit").innerHTML = S.locations.map((l, i) =>
+    `<input style="margin-bottom:6px" data-loc="${i}" value="${esc(l)}">`).join("");
+  fillVoices();
+}
+function fillVoices() {
+  const vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
+  const cur = pickVoice();
+  $("voiceSel").innerHTML = vs.map(v =>
+    `<option value="${esc(v.voiceURI)}" ${cur && cur.voiceURI === v.voiceURI ? "selected" : ""}>${esc(v.name)} (${esc(v.lang)})${v.localService ? "" : " · needs internet"}</option>`).join("")
+    || "<option>Default voice</option>";
+}
+speechSynthesis.onvoiceschanged = fillVoices;
+
+let flashT = null;
+function flash(msg) { $("lastSub").textContent = msg; clearTimeout(flashT); }
+
+// ---------- events ----------
+$("startBtn").onclick = startAudio;
+$("pitchGrid").onclick = e => { const b = e.target.closest("[data-p]"); if (b) choosePitch(+b.dataset.p); };
+$("zoneGrid").onclick = e => { const b = e.target.closest("[data-l]"); if (b && !b.disabled) chooseLoc(+b.dataset.l); };
+$("specialGrid").onclick = e => { const b = e.target.closest("[data-s]"); if (b) chooseSpecial(+b.dataset.s); };
+$("anyLocBtn").onclick = chooseNoLoc;
+$("repeatBtn").onclick = () => { if (lastSaid) speak(lastSaid); };
+$("undoBtn").onclick = () => {
+  if (!LOG.length) return;
+  const e = LOG.pop(); saveLog(); renderStatus();
+  $("lastTxt").firstChild.nodeValue = "Undone"; $("lastSub").textContent = "removed: " + e.call + " (it was already spoken)";
+};
+$("pitcherName").value = pitcher;
+$("pitcherName").oninput = e => { pitcher = e.target.value.trim(); store.set("pitcher", pitcher); renderStatus(); };
+
+document.querySelector(".tabs").onclick = e => {
+  const b = e.target.closest("[data-page]"); if (!b) return;
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".page").forEach(p => p.classList.toggle("on", p.id === "page-" + b.dataset.page));
+  if (b.dataset.page === "log") renderLog();
+  if (b.dataset.page === "setup") renderSetup();
+  if (b.dataset.page === "call") renderCall();
+};
+
+// log page
+$("newPitcherBtn").onclick = () => {
+  const name = prompt("New pitcher's name:", ""); if (name == null) return;
+  pitcher = name.trim(); store.set("pitcher", pitcher); $("pitcherName").value = pitcher; renderStatus(); renderLog();
+};
+$("clearLogBtn").onclick = () => { if (confirm("Delete every logged call on this phone?")) { LOG = []; saveLog(); renderLog(); renderStatus(); } };
+$("exportBtn").onclick = async () => {
+  const rows = [["n", "time", "pitcher", "call", "said"]].concat(LOG.map(e => [e.n, e.t, e.pitcher, e.call, e.said]));
+  const csv = rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(",")).join("\n");
+  const name = "pitchcalls_" + new Date().toISOString().slice(0, 10) + ".csv";
+  const file = new File([csv], name, { type: "text/csv" });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: name }); return; } catch {} }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; a.click();
+};
+
+// range test
+let rangeTimer = null, rangeN = 0;
+$("rangeBtn").onclick = () => {
+  if (rangeTimer) { clearInterval(rangeTimer); rangeTimer = null; $("rangeBtn").textContent = "Start test"; return; }
+  if (!audioOn) startAudio();
+  rangeN = 0;
+  const tick = () => { rangeN++; $("rangeNum").textContent = rangeN; speak("Test " + rangeN); };
+  tick(); rangeTimer = setInterval(tick, Math.max(2, +$("rangeEvery").value || 4) * 1000);
+  $("rangeBtn").textContent = "Stop test";
+};
+
+// setup page
+$("voiceSel").onchange = e => { S.voiceURI = e.target.value; saveS(); };
+$("rate").oninput = e => { S.rate = +e.target.value; $("rateVal").textContent = S.rate.toFixed(2) + "x"; saveS(); };
+$("repeatCount").onchange = e => { S.repeatCount = +e.target.value; saveS(); };
+$("prefix").oninput = e => { S.prefix = e.target.value; saveS(); };
+$("keepAlive").onchange = e => { S.keepAlive = e.target.checked; saveS(); applyKeepAlive(); };
+$("testVoiceBtn").onclick = () => { if (!audioOn) startAudio(); speak("Fastball, down and away"); };
+$("page-setup").addEventListener("input", e => {
+  const t = e.target;
+  if (t.dataset.kind) { S[t.dataset.kind][+t.dataset.i][t.dataset.f] = t.value; saveS(); }
+  if (t.dataset.loc != null) { S.locations[+t.dataset.loc] = t.value; saveS(); }
+});
+$("page-setup").addEventListener("click", e => {
+  const b = e.target.closest("[data-del]"); if (!b) return;
+  S[b.dataset.del].splice(+b.dataset.i, 1); saveS(); renderSetup();
+});
+$("addPitchBtn").onclick = () => { S.pitches.push({ label: "NEW", say: "New pitch" }); saveS(); renderSetup(); };
+$("addSpecialBtn").onclick = () => { S.specials.push({ label: "NEW", say: "New play" }); saveS(); renderSetup(); };
+$("resetBtn").onclick = () => { if (confirm("Put all pitches, words and voice settings back to the defaults? (The log is kept.)")) { S = structuredClone(DEFAULTS); saveS(); renderSetup(); } };
+
+// ---------- offline ----------
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  navigator.serviceWorker.register("sw.js").then(() => { $("offlineState").textContent = "Saved for offline use."; })
+    .catch(() => { $("offlineState").textContent = "Offline save failed; needs internet."; });
+}
+
+renderCall(); renderStatus();
+</script>
+</body>
+</html>
